@@ -6,14 +6,16 @@ This project predicts whether an employee will leave and explains the prediction
 
 1. [Exploratory analysis](01_eda.ipynb) describes the workforce and examines attrition by factors such as overtime and tenure.
 2. One notebook per model, all with the same stratified 80/20 train-test split:
-   - [XGBoost](02_modeling_xgboost.ipynb) tunes and evaluates the **final model**.
-   - [Random forest](02_modeling_random_forest.ipynb) runs the same steps with a random forest. It is easier to explain but ranks employees clearly worse.
+   - [Random forest](02_modeling_random_forest.ipynb) tunes and evaluates the **final model**.
+   - [XGBoost](02_modeling_xgboost.ipynb) runs the same steps with gradient boosting. It ranks employees better but is harder to explain.
    - [Logistic regression](02_modeling_logistic_regression.ipynb) runs the same steps with a logistic regression and two hand-built features. It ranks employees best, and its coefficients can be read directly.
 3. LIME explanations of individual predictions (planned).
 
-### Why XGBoost and not logistic regression?
+### Why a random forest?
 
-On this data, a logistic regression with hand-built features ranks employees even better than XGBoost (cross-validated PR-AUC 0.72 vs. 0.64). However, its coefficients can be read directly, so LIME would add little. The exercise asks us to explain a model with LIME, so we use XGBoost. Its ensemble of several hundred trees cannot be read directly.
+The exercise is about applying and explaining XAI methods, not about the best possible prediction. We therefore chose the model whose logic we can explain most clearly: several hundred decision trees, each trained on a random part of the data, vote on each employee. LIME treats the model as a black box, so it works the same for any model.
+
+The other two models rank employees better (cross-validated PR-AUC: logistic regression 0.72, XGBoost 0.64, random forest 0.55). The logistic regression can be read directly from its coefficients, so LIME would add little. XGBoost builds its trees one after another, each correcting the errors of the ones before, and has more hyperparameters to justify.
 
 ## Run locally
 
