@@ -8,12 +8,12 @@ This project predicts whether an employee will leave and explains the prediction
 2. One notebook per model, all with the same stratified 80/20 train-test split:
    - [XGBoost](02_modeling_xgboost.ipynb) tunes and evaluates the **final model**.
    - [Random forest](02_modeling_random_forest.ipynb) runs the same steps with a random forest. It is easier to explain but ranks employees clearly worse.
-   - [Logistic regression](02_modeling_logistic_regression.ipynb) tunes a logistic regression with hand-built features. It serves as an interpretable reference.
+   - [Logistic regression](02_modeling_logistic_regression.ipynb) runs the same steps with a logistic regression and two hand-built features. It ranks employees best, and its coefficients can be read directly.
 3. LIME explanations of individual predictions (planned).
 
 ### Why XGBoost and not logistic regression?
 
-On this data, a logistic regression ranks employees about as well as XGBoost. However, its coefficients can be read directly, so LIME would add little. The exercise asks us to explain a model with LIME, so we use XGBoost. Its ensemble of several hundred trees cannot be read directly.
+On this data, a logistic regression with hand-built features ranks employees even better than XGBoost (cross-validated PR-AUC 0.72 vs. 0.64). However, its coefficients can be read directly, so LIME would add little. The exercise asks us to explain a model with LIME, so we use XGBoost. Its ensemble of several hundred trees cannot be read directly.
 
 ## Run locally
 
