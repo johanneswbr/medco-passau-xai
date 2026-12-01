@@ -9,7 +9,7 @@ This project predicts whether an employee will leave and explains the prediction
    - [Random forest](02_modeling_random_forest.ipynb) tunes and evaluates the **final model**.
    - [XGBoost](02_modeling_xgboost.ipynb) runs the same steps with gradient boosting. It ranks employees better but is harder to explain.
    - [Logistic regression](02_modeling_logistic_regression.ipynb) runs the same steps with a logistic regression and two hand-built features. It ranks employees best, and its coefficients can be read directly.
-3. LIME explanations of individual predictions (planned).
+3. [LIME explanations and global diagnostics](03_xai_lime.ipynb) load the fitted Random Forest and threshold saved by Stage 2.
 
 ### Why a random forest?
 
@@ -19,6 +19,6 @@ The other two models rank employees better (cross-validated PR-AUC: logistic reg
 
 ## Run locally
 
-With [uv](https://docs.astral.sh/uv/) installed, run `uv sync --locked` in the project root. Open the notebooks in VS Code and select the Python interpreter from `.venv` as the kernel. The dataset is included under [`data/`](data/).
+With [uv](https://docs.astral.sh/uv/) installed, run `uv sync --locked` in the project root, then run `02_modeling_random_forest.ipynb` before `03_xai_lime.ipynb`. Open the notebooks in VS Code and select the Python interpreter from `.venv` as the kernel. The dataset is included under [`data/`](data/).
 
 On macOS, XGBoost also needs the OpenMP runtime: `brew install libomp`.
