@@ -1,7 +1,7 @@
 [project]
 name = "medco-passau-xai"
 version = "0.1.0"
-description = "Employee attrition prediction with XGBoost and LIME explanations for the fictional Passau MedCo"
+description = "Employee attrition prediction with a random forest and LIME explanations for the fictional Passau MedCo"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = []
