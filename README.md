@@ -11,7 +11,7 @@ Two notebooks contain the final model:
 
 On the test set, the model catches 31 of 47 leavers and raises 44 false alarms (PR-AUC 0.46, chance 0.16).
 
-LIME explanations of individual predictions are planned.
+[LIME explanations of individual predictions](03_xai_lime_final.ipynb) load the fitted pipeline and threshold saved by the short Random Forest notebook.
 
 ### Why a random forest?
 
@@ -26,6 +26,6 @@ The other two models rank employees better (cross-validated PR-AUC: logistic reg
 
 ## Run locally
 
-With [uv](https://docs.astral.sh/uv/) installed, run `uv sync --locked` in the project root. Open the notebooks in VS Code and select the Python interpreter from `.venv` as the kernel. The dataset is included under [`data/`](data/).
+With [uv](https://docs.astral.sh/uv/) installed, run `uv sync --locked` in the project root. Run `02_short_final_random_forest.ipynb` before `03_xai_lime_final.ipynb`; Stage 2 creates `artifacts/random_forest.joblib`, which is ignored by Git, so each machine must run Stage 2 locally. Open the notebooks in VS Code and select the Python interpreter from `.venv` as the kernel. The dataset is included under [`data/`](data/).
 
 On macOS, XGBoost also needs the OpenMP runtime: `brew install libomp`.
