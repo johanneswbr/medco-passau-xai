@@ -11,3 +11,6 @@ wheels/
 
 # Generated model artifacts
 artifacts/*.joblib
+
+# macOS
+.DS_Store
