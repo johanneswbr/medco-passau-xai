@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Employee attrition prediction with a random forest and LIME explanations for the fictional Passau MedCo"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "dash>=4.5.2",
+    "plotly>=7.2.0",
+]
 
 [dependency-groups]
 dev = [
