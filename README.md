@@ -12,10 +12,10 @@ uv sync --locked
 
 Open the notebooks in VS Code or Jupyter and select the project's `.venv` as the Python kernel. Run [the short random forest notebook](02_short_final_random_forest.ipynb) before XAI or the dashboard. It creates `artifacts/random_forest.joblib` locally. The artifact is ignored by Git.
 
-Start [the V3 dashboard](app_management_V3.py), then open [localhost:8051](http://127.0.0.1:8051/). Set the `PORT` environment variable to use another port.
+Start [the management dashboard](app_management.py), then open [localhost:8051](http://127.0.0.1:8051/). Set the `PORT` environment variable to use another port.
 
 ```bash
-uv run app_management_V3.py
+uv run app_management.py
 ```
 
 For the optional XGBoost comparison on macOS, install the OpenMP runtime (`brew install libomp`).
@@ -30,7 +30,7 @@ For the optional XGBoost comparison on macOS, install the OpenMP runtime (`brew 
 | [02_short_final_random_forest.ipynb](02_short_final_random_forest.ipynb) | Fits and evaluates the final settings, then saves the pipeline and cutoff for XAI and the dashboard. |
 | [03_xai_lime.ipynb](03_xai_lime.ipynb) | Explains three test cases, compares global importance measures and checks subgroup performance. Loads the saved model. |
 | [Logistic regression](unused_models/02_modeling_logistic_regression.ipynb) and [XGBoost](unused_models/02_modeling_xgboost.ipynb) | Comparison models on the same stratified split. These notebooks can run from the project root or their own directory. |
-| [app_management_V3.py](app_management_V3.py) | Dash app with Workforce, Model performance and Employee review tabs. Uses the saved model and offers feature-based suggestions for voluntary check-ins. |
+| [app_management.py](app_management.py) | Dash app with Workforce, Model performance and Employee review tabs. Uses the saved model and offers feature-based suggestions for voluntary check-ins. |
 
 ## Model choice and results
 

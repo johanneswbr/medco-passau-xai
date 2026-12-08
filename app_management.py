@@ -1,4 +1,4 @@
-"""Management view of the Passau MedCo attrition model. Run with uv run app_management_V3.py."""
+"""Management view of the Passau MedCo attrition model. Run with uv run app_management.py."""
 
 import glob
 import os
