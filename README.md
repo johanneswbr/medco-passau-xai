@@ -1,31 +1,41 @@
 # Passau MedCo · Employee Attrition and XAI
 
-This project predicts whether an employee will leave and explains the predictions with LIME. It uses the [fictional IBM HR Analytics dataset](https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset) for the fictional company Passau MedCo.
-
-## Final model: random forest
-
-Two notebooks contain the final model:
-
-- [02_short_final_random_forest.ipynb](02_short_final_random_forest.ipynb) trains it with fixed settings and a fixed decision threshold and shows the test result with a confusion matrix. It runs in seconds.
-- [02_final_random_forest.ipynb](02_final_random_forest.ipynb) shows how the model was built: the randomized search, the checks behind the settings and the left-out columns, a table of decision thresholds and the conclusion. It takes about a quarter of an hour to run.
-
-On the test set, the model catches 31 of 47 leavers and raises 44 false alarms (PR-AUC 0.46, chance 0.16).
-
-[LIME explanations of individual predictions](03_xai_lime.ipynb) load the fitted pipeline and threshold saved by the short Random Forest notebook.
-
-### Why a random forest?
-
-The exercise is about applying and explaining XAI methods, not about the best possible prediction. We therefore chose the model whose logic we can explain most clearly: a thousand decision trees, each trained on a random part of the data, vote on each employee. LIME treats the model as a black box, so it works the same for any model.
-
-The other two models rank employees better (cross-validated PR-AUC: logistic regression 0.72, XGBoost 0.64, random forest 0.58). The logistic regression can be read directly from its coefficients, so LIME would add little. XGBoost builds its trees one after another, each correcting the errors of the ones before, and has more hyperparameters to justify.
-
-## Background notebooks
-
-- [Exploratory analysis](01_eda.ipynb) describes the workforce and examines attrition by factors such as overtime and tenure, with an extended breakdown in [01_eda_detailed.ipynb](01_eda_detailed.ipynb).
-- [XGBoost](unused_models/02_modeling_xgboost.ipynb) and [logistic regression](unused_models/02_modeling_logistic_regression.ipynb) were trained with the same stratified 80/20 split for comparison.
+This project uses the [fictional IBM HR Analytics Employee Attrition & Performance dataset](https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset) to explore attrition, compare classifiers and explain the final random forest with LIME. The dataset contains 1,470 employees, of whom 237 left (16.1%). Observed attrition was 30.5% among employees working overtime and 10.4% among those without overtime.
 
 ## Run locally
 
-With [uv](https://docs.astral.sh/uv/) installed, run `uv sync --locked` in the project root. Run `02_short_final_random_forest.ipynb` before `03_xai_lime.ipynb`; Stage 2 creates `artifacts/random_forest.joblib`, which is ignored by Git, so each machine must run Stage 2 locally. Open the notebooks in VS Code and select the Python interpreter from `.venv` as the kernel. The dataset is included under [`data/`](data/).
+Install [uv](https://docs.astral.sh/uv/) and run the following from the project root. The project selects Python 3.14. The default development group includes the notebook and model dependencies.
 
-On macOS, XGBoost also needs the OpenMP runtime: `brew install libomp`.
+```bash
+uv sync --locked
+```
+
+Open the notebooks in VS Code or Jupyter and select the project's `.venv` as the Python kernel. Run [the short random forest notebook](02_short_final_random_forest.ipynb) before XAI or the dashboard. It creates `artifacts/random_forest.joblib` locally. The artifact is ignored by Git.
+
+Start [the V3 dashboard](app_management_V3.py), then open [localhost:8051](http://127.0.0.1:8051/). Set the `PORT` environment variable to use another port.
+
+```bash
+uv run app_management_V3.py
+```
+
+For the optional XGBoost comparison on macOS, install the OpenMP runtime (`brew install libomp`).
+
+## Notebooks and dashboard
+
+| File | Purpose |
+| --- | --- |
+| [01_eda.ipynb](01_eda.ipynb) | Data checks, workforce profile and attrition patterns by group. |
+| [01_eda_detailed.ipynb](01_eda_detailed.ipynb) | Expanded EDA, including feature overlap, combined patterns and career segmentation. |
+| [02_final_random_forest.ipynb](02_final_random_forest.ipynb) | Randomized search, sensitivity checks, decision threshold and evaluation. This is the longest notebook to run. |
+| [02_short_final_random_forest.ipynb](02_short_final_random_forest.ipynb) | Fits and evaluates the final settings, then saves the pipeline and cutoff for XAI and the dashboard. |
+| [03_xai_lime.ipynb](03_xai_lime.ipynb) | Explains three test cases, compares global importance measures and checks subgroup performance. Loads the saved model. |
+| [Logistic regression](unused_models/02_modeling_logistic_regression.ipynb) and [XGBoost](unused_models/02_modeling_xgboost.ipynb) | Comparison models on the same stratified split. These notebooks can run from the project root or their own directory. |
+| [app_management_V3.py](app_management_V3.py) | Dash app with Workforce, Model performance and Employee review tabs. Uses the saved model and offers feature-based suggestions for voluntary check-ins. |
+
+## Model choice and results
+
+The final random forest uses 1,000 trees, 26 raw predictors and a 0.41 alert threshold, rounded from the cutoff that maximized F1 on out-of-fold training predictions. The model was chosen for the explainability exercise. It learns nonlinear patterns and gives LIME a substantive model to explain. In training cross-validation, logistic regression had the highest average precision (0.720), followed by XGBoost (0.638) and the final random forest (0.576). These cross-validation scores come from the model development runs.
+
+On the test split of 294 employees, the random forest found 31 of 47 leavers and generated 44 false alerts at the 0.41 threshold. Recall was 66.0%, precision 41.3%, average precision 0.460 (baseline 0.160) and ROC-AUC 0.801. The test split was also consulted in a sensitivity comparison for the number of features per split, which limits its use as an independent estimate of generalization performance.
+
+Overtime ranked first in test-set permutation importance and in aggregated LIME. Employee review uses the same forest scores and cutoff, shows up to five local factors per direction and lists all 26 feature values. The notebook generates explanations in sequence while the dashboard resets the random seed per employee, so individual LIME weights can differ. The dashboard identifies whether a profile was part of training or testing. Its feature-based recommendations are prompts for voluntary conversations, such as a workload review when LIME assigns overtime a positive weight. Validate proposed changes with employee feedback.

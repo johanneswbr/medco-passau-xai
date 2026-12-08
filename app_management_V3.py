@@ -1,4 +1,4 @@
-"""Management view of the Passau MedCo attrition model. Run with uv run app_management.py."""
+"""Management view of the Passau MedCo attrition model. Run with uv run app_management_V3.py."""
 
 import glob
 import os
@@ -320,7 +320,7 @@ WORKFORCE_ITEMS = [
     },
     {
         "title": "Insight 3 - Pay & Income Quartiles",
-        "detail": f"Attrition is highest in {top_income_q} ({top_income_rate:.1%}), indicating sensitivity to pay and career progression.",
+        "detail": f"Attrition is highest in {top_income_q} ({top_income_rate:.1%}).",
         "recommendation": f"Review compensation bands, equity/bonus visibility, and growth steps for roles in {top_income_q}.",
     },
 ]
@@ -354,7 +354,7 @@ def build_employee_items_cached(employee_id, flagged):
     weights, _, _ = explain(int(employee_id))
     ordered_weights = sorted(weights, key=lambda item: abs(item[1]), reverse=True)
     up_factors = [(i, w) for i, w in ordered_weights if w > 0][:3]
-    down_factors = [(i, w) for i, w in ordered_weights if w < 0][:2]
+    strongest_lowering_factor = next((i for i, w in ordered_weights if w < 0), None)
 
     items = []
     for idx_num, (feat_idx, _) in enumerate(up_factors, start=1):
@@ -377,21 +377,20 @@ def build_employee_items_cached(employee_id, flagged):
         items.append(
             {
                 "title": f"Insight {idx_num} - {lbl} (Risk Up)",
-                "detail": f"Current value for Employee #{employee_id}: {val}. This factor pushes estimated attrition risk upward.",
+                "detail": f"Current value for Employee #{employee_id}: {val}. LIME assigns this feature a positive weight for this profile.",
                 "recommendation": rec,
             }
         )
 
-    if down_factors:
-        feat_idx, _ = down_factors[0]
-        col = features[feat_idx]
+    if strongest_lowering_factor is not None:
+        col = features[strongest_lowering_factor]
         lbl = feature_label(col)
         val = feature_value(col, X.loc[employee_id, col])
         items.append(
             {
                 "title": f"Insight {len(items) + 1} - {lbl} (Stabilizing)",
-                "detail": f"Current value: {val}. This currently helps keep attrition risk lower than it would otherwise be.",
-                "recommendation": "Preserve this stabilizing factor and reinforce what is working well during regular check-ins.",
+                "detail": f"Current value: {val}. LIME assigns this feature a negative weight for this profile.",
+                "recommendation": "Ask whether this part of the role is working well for the employee during a check-in.",
             }
         )
 
@@ -411,10 +410,10 @@ BTN_ACTIVE = "action-btn action-btn-primary"
 BTN_INACTIVE = "action-btn"
 
 
-def hub_component(prefix):
+def hub_component(prefix, max_insights=3):
     """Reusable interactive hub: Insights button + Recommendations button + per-insight Recommendation buttons."""
     insight_cards = []
-    for i in range(1, 4):
+    for i in range(1, max_insights + 1):
         insight_cards.append(
             html.Div(
                 [
@@ -438,6 +437,7 @@ def hub_component(prefix):
                     html.Div(id=f"{prefix}-ins-body-{i}"),
                     html.Div(id=f"{prefix}-rec-body-{i}"),
                 ],
+                id=f"{prefix}-insight-{i}",
                 className="insight-card",
             )
         )
@@ -623,7 +623,7 @@ employee_view = html.Div(
             optionHeight=42,
         ),
         html.Div(id="score-summary", **{"aria-live": "polite"}),
-        hub_component("emp"),
+        hub_component("emp", max_insights=4),
         dcc.Loading(
             html.Div(id="employee-drivers"), type="dot", color=TEAL, delay_show=150
         ),
@@ -696,88 +696,60 @@ app.layout = html.Main(
 )
 
 
-def register_hub_callbacks(prefix, items_getter):
+def register_hub_callbacks(prefix, items_getter, max_insights=3):
+    slots = range(1, max_insights + 1)
+    employee_input = [Input("employee", "value")] if prefix == "emp" else []
+
     @app.callback(
-        [
-            Output(f"{prefix}-insights-list", "style"),
-            Output(f"{prefix}-all-recs-box", "style"),
-            Output(f"{prefix}-all-recs-box", "children"),
-            Output(f"{prefix}-btn-insights", "className"),
-            Output(f"{prefix}-btn-all-recs", "className"),
-            Output(f"{prefix}-ins-btn-1", "children"),
-            Output(f"{prefix}-ins-btn-2", "children"),
-            Output(f"{prefix}-ins-btn-3", "children"),
-            Output(f"{prefix}-ins-body-1", "children"),
-            Output(f"{prefix}-ins-body-2", "children"),
-            Output(f"{prefix}-ins-body-3", "children"),
-            Output(f"{prefix}-rec-body-1", "children"),
-            Output(f"{prefix}-rec-body-2", "children"),
-            Output(f"{prefix}-rec-body-3", "children"),
-        ],
-        [
-            Input(f"{prefix}-btn-insights", "n_clicks"),
-            Input(f"{prefix}-btn-all-recs", "n_clicks"),
-            Input(f"{prefix}-btn-reset", "n_clicks"),
-            Input(f"{prefix}-ins-btn-1", "n_clicks"),
-            Input(f"{prefix}-ins-btn-2", "n_clicks"),
-            Input(f"{prefix}-ins-btn-3", "n_clicks"),
-            Input(f"{prefix}-rec-btn-1", "n_clicks"),
-            Input(f"{prefix}-rec-btn-2", "n_clicks"),
-            Input(f"{prefix}-rec-btn-3", "n_clicks"),
-            Input("employee", "value"),
-        ],
-        [
-            State(f"{prefix}-insights-list", "style"),
-            State(f"{prefix}-all-recs-box", "style"),
-            State(f"{prefix}-ins-body-1", "children"),
-            State(f"{prefix}-ins-body-2", "children"),
-            State(f"{prefix}-ins-body-3", "children"),
-            State(f"{prefix}-rec-body-1", "children"),
-            State(f"{prefix}-rec-body-2", "children"),
-            State(f"{prefix}-rec-body-3", "children"),
-        ],
+        output={
+            "list_style": Output(f"{prefix}-insights-list", "style"),
+            "summary_style": Output(f"{prefix}-all-recs-box", "style"),
+            "summary": Output(f"{prefix}-all-recs-box", "children"),
+            "insights_class": Output(f"{prefix}-btn-insights", "className"),
+            "summary_class": Output(f"{prefix}-btn-all-recs", "className"),
+            "cards": [Output(f"{prefix}-insight-{i}", "hidden") for i in slots],
+            "titles": [Output(f"{prefix}-ins-btn-{i}", "children") for i in slots],
+            "details": [Output(f"{prefix}-ins-body-{i}", "children") for i in slots],
+            "recommendations": [Output(f"{prefix}-rec-body-{i}", "children") for i in slots],
+        },
+        inputs={
+            "control_clicks": [
+                Input(f"{prefix}-btn-insights", "n_clicks"),
+                Input(f"{prefix}-btn-all-recs", "n_clicks"),
+                Input(f"{prefix}-btn-reset", "n_clicks"),
+                *[Input(f"{prefix}-ins-btn-{i}", "n_clicks") for i in slots],
+                *[Input(f"{prefix}-rec-btn-{i}", "n_clicks") for i in slots],
+            ],
+            "employee_selection": employee_input,
+            "list_style": State(f"{prefix}-insights-list", "style"),
+            "summary_style": State(f"{prefix}-all-recs-box", "style"),
+            "details": [State(f"{prefix}-ins-body-{i}", "children") for i in slots],
+            "recommendations": [State(f"{prefix}-rec-body-{i}", "children") for i in slots],
+        },
     )
     def handle_hub(
-        n_ins,
-        n_all,
-        n_reset,
-        n_i1,
-        n_i2,
-        n_i3,
-        n_r1,
-        n_r2,
-        n_r3,
-        selected_emp,
-        list_style,
-        all_style,
-        b1,
-        b2,
-        b3,
-        r1,
-        r2,
-        r3,
+        control_clicks, employee_selection, list_style, summary_style, details, recommendations
     ):
+        selected_emp = employee_selection[0] if employee_selection else None
         items = items_getter(selected_emp)
-        titles = [item["title"] if idx < len(items) else f"Insight {idx + 1}" for idx, item in enumerate(items)]
-        while len(titles) < 3:
-            titles.append(f"Insight {len(titles) + 1}")
-
-        ins_bodies = [b1, b2, b3]
-        rec_bodies = [r1, r2, r3]
+        titles = [item["title"] for item in items]
+        titles.extend([""] * (max_insights - len(items)))
+        ins_bodies = list(details)
+        rec_bodies = list(recommendations)
         show_list = bool(list_style and list_style.get("display") != "none")
-        show_all = bool(all_style and all_style.get("display") != "none")
+        show_all = bool(summary_style and summary_style.get("display") != "none")
         all_children = []
 
         triggered = ctx.triggered_id
 
         if triggered == "employee":
-            ins_bodies = [[], [], []]
-            rec_bodies = [[], [], []]
+            ins_bodies = [[] for _ in slots]
+            rec_bodies = [[] for _ in slots]
         elif triggered == f"{prefix}-btn-reset":
             show_list = False
             show_all = False
-            ins_bodies = [[], [], []]
-            rec_bodies = [[], [], []]
+            ins_bodies = [[] for _ in slots]
+            rec_bodies = [[] for _ in slots]
         elif triggered == f"{prefix}-btn-insights":
             show_list = not show_list
             if show_list:
@@ -787,7 +759,7 @@ def register_hub_callbacks(prefix, items_getter):
             if show_all:
                 show_list = False
         else:
-            for idx in range(3):
+            for idx in range(len(items)):
                 if triggered == f"{prefix}-ins-btn-{idx + 1}":
                     show_list = True
                     show_all = False
@@ -828,22 +800,18 @@ def register_hub_callbacks(prefix, items_getter):
         ins_btn_cls = BTN_ACTIVE if show_list else BTN_INACTIVE
         all_btn_cls = BTN_ACTIVE if show_all else BTN_INACTIVE
 
-        return (
-            {"display": "block"} if show_list else {"display": "none"},
-            {"display": "block"} if show_all else {"display": "none"},
-            all_children,
-            ins_btn_cls,
-            all_btn_cls,
-            titles[0],
-            titles[1],
-            titles[2],
-            ins_bodies[0],
-            ins_bodies[1],
-            ins_bodies[2],
-            rec_bodies[0],
-            rec_bodies[1],
-            rec_bodies[2],
-        )
+        return {
+            "list_style": {"display": "block" if show_list else "none"},
+            "summary_style": {"display": "block" if show_all else "none"},
+            "summary": all_children,
+            "insights_class": ins_btn_cls,
+            "summary_class": all_btn_cls,
+            "cards": [i > len(items) for i in slots],
+            "titles": titles,
+            "details": ins_bodies,
+            "recommendations": rec_bodies,
+        }
+
 
 
 register_hub_callbacks("wf", lambda _emp: WORKFORCE_ITEMS)
@@ -857,7 +825,7 @@ def _emp_items(emp_id):
     return build_employee_items_cached(int(emp_id), flagged)
 
 
-register_hub_callbacks("emp", _emp_items)
+register_hub_callbacks("emp", _emp_items, max_insights=4)
 
 
 @app.callback(Output("score-summary", "children"), Input("employee", "value"))
@@ -878,7 +846,7 @@ def employee_summary(employee_id):
                 [
                     html.H3("Estimated attrition risk"),
                     html.Div(f"{score:.1%}", className="number status-text"),
-                    html.P("Predicted probability of leaving", className="small muted"),
+                    html.P("Random forest score for attrition", className="small muted"),
                 ],
                 className="panel hero flag" if flagged else "panel hero",
             ),
@@ -1025,4 +993,4 @@ def employee_drivers(employee_id):
 
 
 if __name__ == "__main__":
-    app.run(port=int(os.environ.get("PORT", 8051)))
+    app.run(port=int(os.environ.get("PORT", "8051")))
