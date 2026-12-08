@@ -118,7 +118,7 @@ def feature_value(column, value):
     return f"{value:,}"
 
 
-# Workforce charts show observed departures; model metrics use held-out cases.
+# Workforce charts show observed attrition; model metrics use held-out cases.
 TEAL, RUST = "#176653", "#a44730"
 
 
@@ -161,8 +161,8 @@ income_chart = px.box(
     x="Attrition",
     y="MonthlyIncome",
     template="plotly_white",
-    labels={"Attrition": "Left the company", "MonthlyIncome": "Monthly income"},
-    title="Monthly income by outcome",
+    labels={"Attrition": "Attrition", "MonthlyIncome": "Monthly income"},
+    title="Monthly income by attrition status",
     color_discrete_sequence=[TEAL],
 )
 encoded_names = model.named_steps["preprocess"].get_feature_names_out()
@@ -216,9 +216,9 @@ overview = html.Div(
         html.Div(
             [
                 metric("Employees", f"{len(X):,}", "Employees in the HR dataset"),
-                metric("Departures", f"{target.sum():,}", "Employees who left"),
+                metric("Attrition cases", f"{target.sum():,}", "Employees who left"),
                 metric(
-                    "Departure rate",
+                    "Attrition rate",
                     f"{target.mean():.1%}",
                     "Share of the workforce that left",
                 ),
@@ -229,15 +229,15 @@ overview = html.Div(
             [
                 html.Div(grouped_chart(c, t), className="panel chart")
                 for c, t in [
-                    ("Department", "Departure rate by department"),
-                    ("OverTime", "Departure rate by overtime"),
+                    ("Department", "Attrition rate by department"),
+                    ("OverTime", "Attrition rate by overtime"),
                 ]
             ],
             className="grid",
         ),
         html.Details(
             [
-                html.Summary("Explore monthly income and departures"),
+                html.Summary("Explore monthly income and attrition"),
                 dcc.Graph(figure=income_chart, config={"displayModeBar": False}),
             ],
             className="panel",
@@ -257,17 +257,17 @@ performance = html.Div(
         html.Div(
             [
                 metric(
-                    "Departures detected",
+                    "Attrition cases detected",
                     percent(tp, tp + fn),
                     f"The model flagged {tp} of the {tp + fn} employees who left.",
                 ),
                 metric(
-                    "Alerts followed by departure",
+                    "Alerts confirmed by actual attrition",
                     percent(tp, tp + fp),
                     f"Of {tp + fp} employees flagged, {tp} left and {fp} stayed.",
                 ),
                 metric(
-                    "Missed departures",
+                    "Missed attrition cases",
                     str(fn),
                     f"These employees left despite a score below {cutoff:.0%}.",
                 ),
@@ -346,7 +346,10 @@ h2{font-size:26px;margin:15px 0 8px}h3{font-size:17px;margin:0 0 6px}p{margin:6p
 .flag .score{color:#923d29}.tag{font-weight:bold;font-size:15px}.muted,.sub{color:#52685f}.small{font-size:14px}
 label,summary{font-weight:bold}label{display:block;margin:12px 0 5px}summary{cursor:pointer}.chart{padding:8px}
 ul.factors{padding:0;list-style:none;margin:8px 0}.factors li{padding:9px 0;border-top:1px solid #e4e9e5}
-.factor{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.factor strong{font-size:16px}
+.feature-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
+.feature-table th,.feature-table td{text-align:left;padding:8px 10px;overflow-wrap:anywhere}
+.feature-table thead{background:#e8efeb}.feature-table tbody tr{border-bottom:1px solid #e4e9e5}
+.feature-table tbody th{font-weight:normal}.feature-table tbody tr:nth-child(even){background:#f7f9f7}
 .track{height:5px;background:#eef0ed;margin:7px 0 1px;border-radius:6px}.ink{height:100%;border-radius:6px}
 @media(max-width:600px){main{padding-top:16px}.panel{padding:14px}.hero{gap:12px}.tabbody h2{font-size:23px}}
 """
@@ -384,7 +387,6 @@ app.layout = html.Main(
 def employee_summary(employee_id):
     if employee_id not in scores.index:
         return "Choose an employee."
-    row = employees.loc[employee_id]
     score = scores.at[employee_id]
     flagged = score >= cutoff
     origin = (
@@ -396,7 +398,7 @@ def employee_summary(employee_id):
         [
             html.Div(
                 [
-                    html.H3("Estimated departure risk"),
+                    html.H3("Estimated attrition risk"),
                     html.Div(f"{score:.1%}", className="score"),
                     html.Div(
                         "Flagged for review" if flagged else "Below alert threshold",
@@ -406,8 +408,7 @@ def employee_summary(employee_id):
             ),
             html.Div(
                 [
-                    html.H3(f"Employee #{employee_id} · {row.JobRole}"),
-                    html.P(f"{row.Department} · Tenure in years: {row.YearsAtCompany}"),
+                    html.H3(f"Employee #{employee_id}"),
                     html.P(
                         f"Model estimate · Alert threshold {cutoff:.0%} · {origin}",
                         className="small",
@@ -419,20 +420,13 @@ def employee_summary(employee_id):
     )
 
 
-def factor_panel(title, weights, employee_id, scale, color):
+def factor_panel(title, weights, scale, color):
     rows = []
     for feature_id, weight in weights[:5]:
-        col = features[feature_id]
         rows.append(
             html.Li(
                 [
-                    html.Div(
-                        [
-                            html.Strong(feature_label(col)),
-                            html.Span(feature_value(col, X.at[employee_id, col])),
-                        ],
-                        className="factor",
-                    ),
+                    html.Strong(feature_label(features[feature_id])),
                     html.Div(
                         html.Div(
                             className="ink",
@@ -457,6 +451,45 @@ def factor_panel(title, weights, employee_id, scale, color):
     )
 
 
+def employee_feature_table(employee_id, ordered_weights):
+    explained = [features[feature_id] for feature_id, _ in ordered_weights]
+    columns = explained + [col for col in X.columns if col not in explained]
+    row = X.loc[employee_id]
+    return html.Div(
+        [
+            html.H3(f"Feature values for employee #{employee_id}"),
+            html.P(
+                "Features used in the LIME explanation appear first.", className="small"
+            ),
+            html.Table(
+                [
+                    html.Thead(
+                        html.Tr(
+                            [
+                                html.Th("Feature", scope="col"),
+                                html.Th("Employee value", scope="col"),
+                            ]
+                        )
+                    ),
+                    html.Tbody(
+                        [
+                            html.Tr(
+                                [
+                                    html.Th(feature_label(col), scope="row"),
+                                    html.Td(feature_value(col, row[col])),
+                                ]
+                            )
+                            for col in columns
+                        ]
+                    ),
+                ],
+                className="feature-table",
+            ),
+        ],
+        className="panel",
+    )
+
+
 @app.callback(Output("employee-drivers", "children"), Input("employee", "value"))
 def employee_drivers(employee_id):
     if employee_id not in scores.index:
@@ -468,8 +501,7 @@ def employee_drivers(employee_id):
         [
             html.H2("What influenced this score?"),
             html.P(
-                f"Employee #{employee_id} · Longer bars show stronger influences in the local explanation. "
-                "The values are from this employee’s profile.",
+                f"Employee #{employee_id} · Longer bars show stronger influences in the local explanation.",
                 className="sub",
             ),
             html.Div(
@@ -477,14 +509,12 @@ def employee_drivers(employee_id):
                     factor_panel(
                         "Top factors pushing the score up",
                         [(i, w) for i, w in ordered if w > 0],
-                        employee_id,
                         scale,
                         RUST,
                     ),
                     factor_panel(
                         "Top factors pushing the score down",
                         [(i, w) for i, w in ordered if w < 0],
-                        employee_id,
                         scale,
                         TEAL,
                     ),
@@ -495,6 +525,7 @@ def employee_drivers(employee_id):
                 "These factors describe how the model responds to similar profiles. Use them as questions for a conversation.",
                 className="small",
             ),
+            employee_feature_table(employee_id, ordered),
             html.Details(
                 [
                     html.Summary("How closely does the explanation match?"),
